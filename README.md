@@ -1,0 +1,2 @@
+# ReadyPerfectly.Versioning
+ReadyPerfectly Versioning
