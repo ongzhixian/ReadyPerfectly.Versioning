@@ -8,7 +8,7 @@ on:
 
 jobs:
   build:
-    name: Build and deploy to NuGet
+    name: Build, test and deploy to NuGet
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     defaults:
@@ -16,6 +16,7 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@v5
+        name: Checkout code
 
       - name: List files (for debugging)
         run: ls -R
@@ -23,7 +24,7 @@ jobs:
       - name: Define version
         id: version_definition
         run: |
-          echo "The tag name is ${{ github.ref_name }}"
+          Write-Host "The tag name is ${{ github.ref_name }}"
           $regex = '^(?<majorVersion>\d+)(?:\.(?<minorVersion>\d+))?(?:\.(?<patchVersion>\d+))?(?:-(?<preReleaseTag>[a-zA-Z]+)(?:\.(?<preReleaseVersion>\d+))?)?$'
           if ("${{ github.ref_name }}" -notmatch $regex) {
             Write-Host "Tag ${{ github.ref_name }} does not match regex."
@@ -35,12 +36,12 @@ jobs:
           $buildConfiguration = 0
           $ProductVersion = "${{ github.ref_name }}"
           $AssemblyVersion = "$major.$minor.$buildConfiguration.$patch"
-          # Write-Host "##[set-output name=AssemblyVersion;]$AssemblyVersion"
           Write-Host "Product version is $ProductVersion, assembly version is $AssemblyVersion"
           "product_version=$ProductVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
           "assembly_version=$AssemblyVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding UTF8
 
       - uses: actions/setup-dotnet@v5
+        name: Setup .NET
         with:
           dotnet-version: '9.x'
 
@@ -51,18 +52,16 @@ jobs:
         run: |
           $ProductVersion = "${{ steps.version_definition.outputs.product_version }}"
           $AssemblyVersion = "${{ steps.version_definition.outputs.assembly_version }}"
-          Write-Host "FROM PREVIOUS STEP: Product version is $ProductVersion, assembly version is $AssemblyVersion"
           dotnet build --configuration Release --no-restore -p:Version="$ProductVersion" -p:AssemblyVersion="$AssemblyVersion"
 
-      - name: Build the project
+      - name: Test project
         run: |
-          dotnet build --configuration Release --no-restore
+          dotnet test --configuration Release --no-build
 
       - name: Generate the nuget package
         run: |
           $ProductVersion = "${{ steps.version_definition.outputs.product_version }}"
           $AssemblyVersion = "${{ steps.version_definition.outputs.assembly_version }}"
-          Write-Host "FROM PREVIOUS STEP: Product version is $ProductVersion, assembly version is $AssemblyVersion"
           dotnet pack --configuration Release --no-build --output ./dist -p:PackageVersion="$ProductVersion"
 
       - name: Push to NuGet
